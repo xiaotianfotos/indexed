@@ -125,6 +125,28 @@ npm run test:browser
 
 历史 Python 服务、模型转换及离线参考工具已退出当前公开源码；现有模型包可直接由 Swift 后端加载。
 
+## 按项目建立素材库（实验功能）
+
+从素材盘上的项目根目录创建 `indexed.project.json`。用 `--root` 指定目录，后续命令也能从子目录定位最近的项目。这个入口独立于全局配置和浏览器历史。
+
+```bash
+./bin/indexed project init --root "$PROJECT" --dimension 4096
+./bin/indexed project analyze --root "$PROJECT"
+./bin/indexed project status --root "$PROJECT"
+./bin/indexed project search '文件传输' --root "$PROJECT" --track audio --limit 3
+./bin/indexed project search --file "$VOICE_SAMPLE" --root "$PROJECT" --track image
+```
+
+- 首次分析前在配置里选 64、128、256、512、1024、2048 或 4096 维。WeMM-Embedding-Omni-9B 由单独启动的推理服务提供。服务在连续分析时保持模型常驻。需要 FFmpeg 和 ffprobe。原有 Apple 后端不受影响。
+- 视频的第一条音轨和第一条画面轨各自切片，默认窗口 14 秒、步长 10 秒、每段 4 帧。图片整张编码。可在 `tracks` 数组加入 `text`，按每 1024 个字符处理 UTF-8 的 TXT、MD、SRT、VTT。不要在含敏感文档的目录开启不需要的模态。
+- 素材库 `.indexed.vectors` 是带版本和校验的单文件快照，保存相对路径、文件大小和修改时间、区间与 FP32 向量。模型、处理器指纹、维度或切片参数不兼容时停止。保留原快照后可在新的项目目录重建。复扫跳过大小和修改时间都未变的文件。搜索会隐藏已删除或变更的文件。软链接、隐藏目录和含独立配置的子项目不参与上层扫描。
+- 查询会把可用向量还原为 zvec 本地精确余弦索引。默认用临时目录，用完清理。可通过 `INDEXED_PROJECT_CACHE` 指定临时目录，或在常驻会话提供独立、可信的 `INDEXED_PROJECT_SESSION_CACHE` 复用本机检索缓存。后者由会话管理器在退出时清理。配置与索引包含项目数据，勿提交或公开。
+
+**推理服务接口**　标准安装包不包含 Omni 服务和权重。项目模式从调用者的环境变量读取 `INDEXED_WEMM_PORT` 和 `INDEXED_WEMM_TOKEN`，仅访问 IPv4 回环地址，使用 Bearer 认证，禁止重定向。请在可信环境使用临时口令，避免写入项目文件。只把需检索的媒体发往受信任的服务。
+
+- `GET /v1/info` 返回 `model`（WeMM-Embedding-Omni-9B）、`fingerprint`（权重、配置、分词器、处理器及运行版本的 64 位小写十六进制摘要）、`dimensions`（整数数组）。
+- `POST /v1/embed` 使用 JSON，字段为 `model`、`fingerprint`、`dimension`、`operationId`、`timeoutMs` 和 `input`。输入的 `type` 为 text、image、audio 或 video，`data` 分别为纯文本、单张 JPEG 的 Base64、16 kHz 单声道有符号小端 PCM16 的 Base64 或等间隔 JPEG 的 Base64 数组。视频另含区间时长 `input.seconds`。响应回传相同的前四个字段，并在 `vector` 中提供所选维度的小端 FP32 Base64。请使用模型的原生维度选项。
+
 ## English
 
 Indexed is a local-first multimodal search application for explicitly added images, videos, documents, and user-selected YouTube / Bilibili video captures. Results retain source paths, URLs, timestamps, and text passages for both people and AI agents.

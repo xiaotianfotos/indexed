@@ -108,3 +108,4 @@ export type {
   KindPerformanceRate,
   PerformanceAssetKind,
 } from "./ingest-performance.js";
+export { initProject, analyzeProject, searchProject, projectStatus } from "./project.js";

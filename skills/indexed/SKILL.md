@@ -9,6 +9,14 @@ Use the Indexed CLI as the stable Agent interface. The Skill is not the web back
 
 Resolve the executable before the first operation: prefer `indexed` from `PATH`; in a source checkout where it has not been linked yet, run `./bin/indexed` from the repository root. If neither resolves, report that the CLI is unavailable instead of substituting Dashboard calls.
 
+## Project folders
+
+For a single user-selected media project, prefer `indexed project status --root DIR`. It finds the nearest parent with `indexed.project.json`. Project commands are separate from global profiles, cloud records, and the Dashboard. If the user asks to start a project library, run `indexed project init --root DIR --dimension 4096`, then `indexed project analyze --root DIR`. Only configure the requested directory. Rescans skip unchanged media. Never discard a mismatched index or change the project model silently.
+
+- Search spoken content with `indexed project search "QUERY" --root DIR --track audio --limit 5`, visible action with `--track video`, or stills with `--track image`. Text files are opt-in via the project's tracks. For a short voice or image query replace the query string with `--file MEDIA`. The track identifies the result modality.
+- Confirm the original file and interval before treating a semantic match as evidence. Use the returned root and relative path together. Report stale files and suggest reanalysis if necessary. An interval is a window, not a verified word time.
+- Analysis and search use a trusted external WeMM-Embedding-Omni-9B worker via the loopback contract in the repository README. Keep it resident across requests while analyzing. Do not put secrets or service addresses in the project. If unavailable, report the missing worker rather than querying a different library.
+
 ## Operation routing
 
 - Use `indexed status` when model or storage health is unknown.

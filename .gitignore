@@ -53,3 +53,8 @@ secrets.json
 /native/apple-embedding/inspect_coreml_compute_plan.swift
 /native/apple-embedding/omlx-short-sequence.patch
 /tests/native-reference-tools.test.ts
+
+# Machine-local project media indexes and settings
+.indexed.vectors
+.indexed.vectors.*
+indexed.project.json

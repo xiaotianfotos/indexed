@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 // @ts-nocheck -- argument parsing is preserved while typed commands are introduced.
+import { projectCommand, projectHelp } from "./project.js";
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
@@ -78,6 +79,7 @@ function usage() {
   process.stdout.write(`Indexed — local control plane for human and agent use
 
 Usage:
+${projectHelp}
   indexed serve [--host 127.0.0.1] [--port 18767] [--open]
   indexed open
   indexed status
@@ -126,6 +128,7 @@ function openUrl(url) {
 }
 
 async function main() {
+  if (command === "project") return projectCommand(args);
   if (command === "serve") {
     const started = await startServer({ host: value("--host"), port: value("--port") });
     let closing = false;
