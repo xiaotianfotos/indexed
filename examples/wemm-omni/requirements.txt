@@ -1,0 +1,12 @@
+# Optional Windows x64 / CPython 3.12 encoder. Install PyTorch XPU first.
+transformers==5.11.0
+tokenizers==0.22.2
+accelerate==1.16.0
+safetensors==0.8.0
+qwen-vl-utils==0.0.14
+pillow==13.0.0
+numpy==2.5.5
+scipy==1.18.1
+requests==2.34.2
+av==13.1.0
+soundfile==0.13.1

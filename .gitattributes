@@ -1,1 +1,2 @@
 native/apple-embedding/swift/Vendor/mlx-swift-lm/** -whitespace
+examples/wemm-omni/wemm-9b.pins.json text eol=lf

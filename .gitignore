@@ -58,3 +58,5 @@ secrets.json
 .indexed.vectors
 .indexed.vectors.*
 indexed.project.json
+/examples/wemm-omni/__pycache__/
+/examples/wemm-omni/.venv/

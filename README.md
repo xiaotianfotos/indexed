@@ -6,6 +6,8 @@ Indexed 把主动添加的本机图片、视频、文档，以及在 YouTube / B
 
 当前为测试阶段，主要面向本机使用。浏览器插件提供预发布 ZIP；完整应用尚未提供签名、公证和自动升级的正式安装包。
 
+用 Intel Arc Pro B70 建本地项目库，可以直接看 [Windows 推理端和检索步骤](#windows-上用-b70-启动-wemm-推理端)。
+
 ## 能做什么
 
 - **本机资料检索**：登记素材目录，索引图片、视频、纯文本、带文本层的 PDF 和 Word 文档。扫描版 PDF 暂不提供 OCR。
@@ -142,10 +144,65 @@ npm run test:browser
 - 素材库 `.indexed.vectors` 是带版本和校验的单文件快照，保存相对路径、文件大小和修改时间、区间与 FP32 向量。模型、处理器指纹、维度或切片参数不兼容时停止。保留原快照后可在新的项目目录重建。复扫跳过大小和修改时间都未变的文件。搜索会隐藏已删除或变更的文件。软链接、隐藏目录和含独立配置的子项目不参与上层扫描。
 - 查询会把可用向量还原为 zvec 本地精确余弦索引。默认用临时目录，用完清理。可通过 `INDEXED_PROJECT_CACHE` 指定临时目录，或在常驻会话提供独立、可信的 `INDEXED_PROJECT_SESSION_CACHE` 复用本机检索缓存。后者由会话管理器在退出时清理。配置与索引包含项目数据，勿提交或公开。
 
-**推理服务接口**　标准安装包不包含 Omni 服务和权重。项目模式从调用者的环境变量读取 `INDEXED_WEMM_PORT` 和 `INDEXED_WEMM_TOKEN`，仅访问 IPv4 回环地址，使用 Bearer 认证，禁止重定向。请在可信环境使用临时口令，避免写入项目文件。只把需检索的媒体发往受信任的服务。
+### Windows 上用 B70 启动 WeMM 推理端
+
+[可选示例](examples/wemm-omni)可以在一台 Windows 11 x64 电脑上完成切片、推理、建库和检索。测试使用 Arc Pro B70 32 GB、PyTorch XPU、BF16 和 [WeMM-Embedding-Omni-9B](https://www.modelscope.cn/models/WeChat-Vision/WeMM-Embedding-Omni-9B)。机器上需要可用的 Intel 显卡驱动、Node.js 22、FFmpeg、ffprobe 和 uv。启动时至少给 B70 留出 22 GiB 空闲显存。脚本只选择 B70，找不到时会停止。
+
+**首次安装**　在可信的源码仓库根目录打开 PowerShell，先核对 `D:\AI` 是否适合存放模型和缓存。把素材放到单独的项目目录。以下示例使用独立环境，原有 Apple 后端、标准构建和浏览器插件都无需安装它。
+
+```powershell
+$root = 'D:\AI'
+$env:UV_CACHE_DIR = "$root\cache\uv"
+$env:UV_PYTHON_INSTALL_DIR = "$root\envs\python"
+$env:npm_config_cache = "$root\cache\npm"
+$env:TEMP = $env:TMP = "$root\cache\tmp"
+New-Item -ItemType Directory -Force $env:TEMP | Out-Null
+npm.cmd ci
+npm.cmd run build
+$venv = "$root\envs\indexed-wemm"
+if (Test-Path $venv) { throw "请先检查已有环境，避免覆盖" }
+uv venv --python 3.12 $venv
+$py = "$venv\Scripts\python.exe"
+uv pip install --python $py --index https://download.pytorch.org/whl/xpu torch==2.14.0+xpu torchvision==0.29.0+xpu
+uv pip install --python $py -r .\examples\wemm-omni\requirements.txt
+uv pip check --python $py
+& $py -B .\examples\wemm-omni\test_worker.py
+```
+
+**下载或复用模型**　先阅读模型仓库的许可证和代码。推理要执行模型自带的 Python 代码（`trust_remote_code=True`）。显式加 `--download` 才会从固定的 ModelScope 提交补齐缺失文件，完整下载约 18.96 GB，另需环境和缓存空间。已有模型请先省略 `--download` 做离线校验。目录为 `D:\AI\models\WeChat-Vision\WeMM-Embedding-Omni-9B`。脚本按清单核对 28 个文件的 SHA-256，遇到不一致会停止，保留原文件。使用其他版本时请另选目录，勿忽略校验。
+
+```powershell
+& $py -B .\examples\wemm-omni\model_files.py --root $root --download
+```
+
+**每次启动**　在源码仓库根目录运行下行命令。推理端离线加载模型，显示 `READY`、设备全名和指纹后，在当前窗口启动一个新的 PowerShell 会话。
+
+```powershell
+& 'D:\AI\envs\indexed-wemm\Scripts\python.exe' -B .\examples\wemm-omni\worker.py --root 'D:\AI' --shell
+```
+
+**在新会话里检索**　将 `$project` 改成自己的素材目录。已有配置时跳过 `init`。建议先放一段带声音的短视频，把查询换成片中说过的一句话。查看结果里的 `path`、`start` 和 `end`，回到原片复听。`cosine` 是相似度，时间范围来自切片。
+
+```powershell
+$project = 'D:\Media\Demo'
+node .\bin\indexed project init --root $project --dimension 4096
+node .\bin\indexed project analyze --root $project
+node .\bin\indexed project status --root $project
+node .\bin\indexed project search '把视频从工作室传回家' --track audio --limit 3 --root $project
+# 另有语音样本和图片时，可用语音查图
+node .\bin\indexed project search --file 'D:\Media\query.wav' --track image --root $project
+```
+
+同一会话里可以反复查询，素材更新后再跑 `analyze`。输入 `exit` 退出子会话、清理临时检索缓存并释放显存。该会话持有临时访问口令，只运行可信命令。不要分享环境变量、向量文件或项目配置。模型和项目快照保留在磁盘上。
+
+### 供 Agent 接入
+
+可由可信父进程以 `--token-stdin` 代替 `--shell` 启动同一脚本。父进程向子进程标准输入写入一行随机密钥（例如 32 字节随机数的十六进制表示），刷新并保持管道打开。解析以 `READY ` 开头的一行 JSON，把其中的 `port` 和相同密钥仅传给 CLI 子进程。标准输入关闭后服务退出。不要把密钥放到命令行、日志、配置文件或素材里。
+
+**推理服务接口**　Omni 服务独立启动，权重单独下载。项目模式从调用者的环境变量读取 `INDEXED_WEMM_PORT` 和 `INDEXED_WEMM_TOKEN`，仅访问 IPv4 回环地址，使用 Bearer 认证，禁止重定向。请在可信环境使用临时口令，避免写入项目文件。只把需检索的媒体发往受信任的服务。
 
 - `GET /v1/info` 返回 `model`（WeMM-Embedding-Omni-9B）、`fingerprint`（权重、配置、分词器、处理器及运行版本的 64 位小写十六进制摘要）、`dimensions`（整数数组）。
-- `POST /v1/embed` 使用 JSON，字段为 `model`、`fingerprint`、`dimension`、`operationId`、`timeoutMs` 和 `input`。输入的 `type` 为 text、image、audio 或 video，`data` 分别为纯文本、单张 JPEG 的 Base64、16 kHz 单声道有符号小端 PCM16 的 Base64 或等间隔 JPEG 的 Base64 数组。视频另含区间时长 `input.seconds`。响应回传相同的前四个字段，并在 `vector` 中提供所选维度的小端 FP32 Base64。请使用模型的原生维度选项。
+- `POST /v1/embed` 使用 JSON，字段为 `model`、`fingerprint`、`dimension`、`operationId`、`timeoutMs` 和 `input`。请求头 `x-request-id` 要与 `operationId` 相同，超时预算为 1 至 600000 毫秒。请求体上限为 12 MiB。输入的 `type` 为 text、image、audio 或 video，`data` 分别为纯文本、单张 JPEG 的 Base64、16 kHz 单声道有符号小端 PCM16 的 Base64 或等间隔 JPEG 的 Base64 数组。视频另含区间时长 `input.seconds`。响应回传相同的前四个字段，并在 `vector` 中提供所选维度的小端 FP32 Base64。请使用模型的原生维度选项。
 
 ## English
 
@@ -156,6 +213,8 @@ This is an early source preview for local-machine use. Build with Node.js 20+ us
 The browser extension is also available as a preview ZIP on [Releases](https://github.com/xiaotianfotos/indexed/releases). Extract it, enable Developer mode at `chrome://extensions`, and load the directory containing `manifest.json`. No build tools are needed to install the ZIP. The local server and Apple models are separate; extension updates currently require replacing the extracted files and reloading the extension.
 
 The Apple Silicon backend uses Swift, Core ML, and MLX without a Python product dependency. B is the default; A is a GPU baseline and C/D are explicit private-ANE experiments. Real-model validation currently covers base M4 on macOS 26. The dedicated approximately 2.50 GiB WeMM model package is available separately on [ModelScope](https://modelscope.cn/models/xiaotianfotos/WeMM-Embedding-2B-Apple-Q8-G64). Preserve its directory layout, download actual LFS weights, and export files without Git metadata before verification. Signed releases, automatic model downloads, and broader hardware validation are not yet available.
+
+The optional [Windows B70 example](examples/wemm-omni) runs a local WeMM-Embedding-Omni-9B worker for `indexed project`. It has a separate Python 3.12 / PyTorch XPU environment. Model weights and third-party model code are downloaded only by explicit request and verified against the pinned manifest. The standard application build does not install the worker.
 
 ## 许可证 / License
 

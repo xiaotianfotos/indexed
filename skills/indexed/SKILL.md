@@ -16,6 +16,7 @@ For a single user-selected media project, prefer `indexed project status --root 
 - Search spoken content with `indexed project search "QUERY" --root DIR --track audio --limit 5`, visible action with `--track video`, or stills with `--track image`. Text files are opt-in via the project's tracks. For a short voice or image query replace the query string with `--file MEDIA`. The track identifies the result modality.
 - Confirm the original file and interval before treating a semantic match as evidence. Use the returned root and relative path together. Report stale files and suggest reanalysis if necessary. An interval is a window, not a verified word time.
 - Analysis and search use a trusted external WeMM-Embedding-Omni-9B worker via the loopback contract in the repository README. Keep it resident across requests while analyzing. Do not put secrets or service addresses in the project. If unavailable, report the missing worker rather than querying a different library.
+- On Windows with an Intel Arc Pro B70, the optional `examples/wemm-omni` worker can run locally. Follow the root README. Use trusted code and storage outside the media project. Check the installed model before requesting a download. For a managed session, use `--token-stdin` with a fresh key, wait for `READY`, pass the port and key only to CLI children, then close the pipe and wait for shutdown. Never print a key or copy it into a prompt.
 
 ## Operation routing
 
