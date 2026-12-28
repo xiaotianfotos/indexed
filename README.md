@@ -135,7 +135,7 @@ npm run test:browser
 ./bin/indexed project init --root "$PROJECT" --dimension 4096
 ./bin/indexed project analyze --root "$PROJECT"
 ./bin/indexed project status --root "$PROJECT"
-./bin/indexed project search '文件传输' --root "$PROJECT" --track audio --limit 3
+./bin/indexed project search '怎样收起雨伞' --root "$PROJECT" --track audio --limit 3
 ./bin/indexed project search --file "$VOICE_SAMPLE" --root "$PROJECT" --track image
 ```
 
@@ -146,12 +146,14 @@ npm run test:browser
 
 ### Windows 上用 B70 启动 WeMM 推理端
 
-[可选示例](examples/wemm-omni)可以在一台 Windows 11 x64 电脑上完成切片、推理、建库和检索。测试使用 Arc Pro B70 32 GB、PyTorch XPU、BF16 和 [WeMM-Embedding-Omni-9B](https://www.modelscope.cn/models/WeChat-Vision/WeMM-Embedding-Omni-9B)。机器上需要可用的 Intel 显卡驱动、Node.js 22、FFmpeg、ffprobe 和 uv。启动时至少给 B70 留出 22 GiB 空闲显存。脚本只选择 B70，找不到时会停止。
+[可选示例](examples/wemm-omni)可以在一台 Windows 11 x64 电脑上完成切片、推理、建库和检索。此入口支持 Intel Arc Pro B70，使用 PyTorch XPU 和 BF16 加载 [WeMM-Embedding-Omni-9B](https://www.modelscope.cn/models/WeChat-Vision/WeMM-Embedding-Omni-9B)。先准备兼容的 Intel 显卡驱动、Node.js 22、FFmpeg、ffprobe 和 uv。启动时至少给 B70 留出 22 GiB 空闲显存。
 
-**首次安装**　在可信的源码仓库根目录打开 PowerShell，先核对 `D:\AI` 是否适合存放模型和缓存。把素材放到单独的项目目录。以下示例使用独立环境，原有 Apple 后端、标准构建和浏览器插件都无需安装它。
+**首次安装**　在可信的源码仓库根目录打开 PowerShell，先新建一个可写的文件夹，用于存放模型、环境和缓存。按提示粘贴文件夹的完整路径，不要加引号。把素材放在另一个项目目录。以下示例使用独立环境，原有 Apple 后端、标准构建和浏览器插件都无需安装它。
 
 ```powershell
-$root = 'D:\AI'
+$root = Read-Host '输入准备存放模型和缓存的目录'
+if (-not (Test-Path -LiteralPath $root -PathType Container)) { throw '请先创建并选择一个目录' }
+$root = (Resolve-Path -LiteralPath $root).Path
 $env:UV_CACHE_DIR = "$root\cache\uv"
 $env:UV_PYTHON_INSTALL_DIR = "$root\envs\python"
 $env:npm_config_cache = "$root\cache\npm"
@@ -169,28 +171,32 @@ uv pip check --python $py
 & $py -B .\examples\wemm-omni\test_worker.py
 ```
 
-**下载或复用模型**　先阅读模型仓库的许可证和代码。推理要执行模型自带的 Python 代码（`trust_remote_code=True`）。显式加 `--download` 才会从固定的 ModelScope 提交补齐缺失文件，完整下载约 18.96 GB，另需环境和缓存空间。已有模型请先省略 `--download` 做离线校验。目录为 `D:\AI\models\WeChat-Vision\WeMM-Embedding-Omni-9B`。脚本按清单核对 28 个文件的 SHA-256，遇到不一致会停止，保留原文件。使用其他版本时请另选目录，勿忽略校验。
+**下载或复用模型**　先阅读模型仓库的许可证和代码。推理要执行模型自带的 Python 代码（`trust_remote_code=True`）。显式加 `--download` 才会从固定的 ModelScope 提交补齐缺失文件，完整下载约 18.96 GB，另需环境和缓存空间。已有模型请先省略 `--download` 做离线校验。模型位于数据目录下的 `models/WeChat-Vision/WeMM-Embedding-Omni-9B`。脚本按清单核对 28 个文件的 SHA-256，遇到不一致会停止，保留原文件。使用其他版本时请另选目录，勿忽略校验。
 
 ```powershell
 & $py -B .\examples\wemm-omni\model_files.py --root $root --download
 ```
 
-**每次启动**　在源码仓库根目录运行下行命令。推理端离线加载模型，显示 `READY`、设备全名和指纹后，在当前窗口启动一个新的 PowerShell 会话。
+**每次启动**　在源码仓库根目录运行以下命令，选择安装时的数据目录。推理端离线加载模型，显示 `READY` 后，在当前窗口打开新的 PowerShell 会话。
 
 ```powershell
-& 'D:\AI\envs\indexed-wemm\Scripts\python.exe' -B .\examples\wemm-omni\worker.py --root 'D:\AI' --shell
+$root = Read-Host '输入 Indexed 的数据目录'
+$py = Join-Path $root 'envs\indexed-wemm\Scripts\python.exe'
+& $py -B .\examples\wemm-omni\worker.py --root $root --shell
 ```
 
-**在新会话里检索**　将 `$project` 改成自己的素材目录。已有配置时跳过 `init`。建议先放一段带声音的短视频，把查询换成片中说过的一句话。查看结果里的 `path`、`start` 和 `end`，回到原片复听。`cosine` 是相似度，时间范围来自切片。
+**在新会话里检索**　按提示输入自己的素材目录。已有配置时跳过 `init`。建议先放一段带声音的短视频，把查询换成片中说过的一句话。查看结果里的 `path`、`start` 和 `end`，回到原片复听。`cosine` 是相似度，时间范围来自切片。
 
 ```powershell
-$project = 'D:\Media\Demo'
+$project = Read-Host '输入要检索的素材目录'
+# 只在首次建库时初始化
 node .\bin\indexed project init --root $project --dimension 4096
 node .\bin\indexed project analyze --root $project
 node .\bin\indexed project status --root $project
-node .\bin\indexed project search '把视频从工作室传回家' --track audio --limit 3 --root $project
+node .\bin\indexed project search '怎样收起雨伞' --track audio --limit 3 --root $project
 # 另有语音样本和图片时，可用语音查图
-node .\bin\indexed project search --file 'D:\Media\query.wav' --track image --root $project
+$query = Read-Host '输入用作查询的语音文件路径'
+node .\bin\indexed project search --file $query --track image --limit 3 --root $project
 ```
 
 同一会话里可以反复查询，素材更新后再跑 `analyze`。输入 `exit` 退出子会话、清理临时检索缓存并释放显存。该会话持有临时访问口令，只运行可信命令。不要分享环境变量、向量文件或项目配置。模型和项目快照保留在磁盘上。
